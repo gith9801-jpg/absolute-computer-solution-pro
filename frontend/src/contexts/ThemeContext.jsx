@@ -4,18 +4,25 @@ const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
   const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('darkMode') === 'true';
+    const saved = localStorage.getItem('darkMode');
+    return saved === 'true';
   });
 
   useEffect(() => {
     localStorage.setItem('darkMode', darkMode);
+    
     if (darkMode) {
-      document.body.classList.add('dark');
-      document.body.classList.remove('light');
+      document.documentElement.classList.add('dark');
+      document.body.classList.add('dark-mode');
+      document.body.classList.remove('light-mode');
     } else {
-      document.body.classList.add('light');
-      document.body.classList.remove('dark');
+      document.documentElement.classList.remove('dark');
+      document.body.classList.add('light-mode');
+      document.body.classList.remove('dark-mode');
     }
+    
+    // Force a re-render of components by dispatching a custom event
+    window.dispatchEvent(new Event('themeChange'));
   }, [darkMode]);
 
   const toggleDarkMode = () => setDarkMode(!darkMode);

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { FaUser, FaPhone, FaLock, FaCheckCircle, FaLaptop, FaShieldAlt, FaHeadset, FaTruck, FaArrowRight } from 'react-icons/fa';
+import { FaUser, FaPhone, FaLock, FaCheckCircle, FaLaptop, FaShieldAlt, FaHeadset, FaTruck, FaArrowRight, FaEnvelope } from 'react-icons/fa';
 import { showSuccessAlert, showErrorAlert, showLoadingAlert, closeAlert } from '../utils/sweetAlert';
 
 const Register = () => {
@@ -11,6 +11,7 @@ const Register = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     username: '',
+    email: '',
     phoneNumber: '',
     password: '',
     confirmPassword: ''
@@ -28,24 +29,39 @@ const Register = () => {
   const validateForm = () => {
     const newErrors = {};
     
+    // Username validation
     if (!formData.username.trim()) {
       newErrors.username = 'Username is required';
     } else if (formData.username.length < 3) {
       newErrors.username = 'Username must be at least 3 characters';
+    } else if (formData.username.length > 20) {
+      newErrors.username = 'Username must be less than 20 characters';
     }
     
+    // Email validation
+    if (!formData.email.trim()) {
+      newErrors.email = 'Email address is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+    
+    // Phone number validation
     if (!formData.phoneNumber.trim()) {
       newErrors.phoneNumber = 'Phone number is required';
     } else if (!/^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/.test(formData.phoneNumber)) {
-      newErrors.phoneNumber = 'Please enter a valid phone number';
+      newErrors.phoneNumber = 'Please enter a valid phone number (e.g., +250781234567)';
     }
     
+    // Password validation
     if (!formData.password) {
       newErrors.password = 'Password is required';
     } else if (formData.password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
+    } else if (formData.password.length > 50) {
+      newErrors.password = 'Password must be less than 50 characters';
     }
     
+    // Confirm password validation
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
@@ -53,7 +69,6 @@ const Register = () => {
     setErrors(newErrors);
     
     if (Object.keys(newErrors).length > 0) {
-      // Show error message for validation
       showErrorAlert('Validation Error', Object.values(newErrors)[0]);
       return false;
     }
@@ -69,11 +84,11 @@ const Register = () => {
     
     setLoading(true);
     
-    // Show loading alert
     showLoadingAlert('Creating Account...', 'Please wait while we create your account');
     
     const result = await register({
       username: formData.username,
+      email: formData.email,
       phoneNumber: formData.phoneNumber,
       password: formData.password
     });
@@ -99,9 +114,15 @@ const Register = () => {
       title: 'Create Account',
       subtitle: 'Join Absolute Computer Solution',
       username: 'Username',
+      usernamePlaceholder: 'johndoe123',
+      email: 'Email Address',
+      emailPlaceholder: 'john@example.com',
       phoneNumber: 'Phone Number',
+      phonePlaceholder: '+250781234567',
       password: 'Password',
+      passwordPlaceholder: 'Enter your password',
       confirmPassword: 'Confirm Password',
+      confirmPlaceholder: 'Confirm your password',
       registerBtn: 'Create Account',
       registering: 'Creating account...',
       haveAccount: 'Already have an account?',
@@ -119,9 +140,15 @@ const Register = () => {
       title: 'Créer un compte',
       subtitle: 'Rejoignez Solution Informatique Absolue',
       username: "Nom d'utilisateur",
+      usernamePlaceholder: 'johndoe123',
+      email: 'Adresse e-mail',
+      emailPlaceholder: 'john@example.com',
       phoneNumber: 'Numéro de téléphone',
+      phonePlaceholder: '+250781234567',
       password: 'Mot de passe',
+      passwordPlaceholder: 'Entrez votre mot de passe',
       confirmPassword: 'Confirmer le mot de passe',
+      confirmPlaceholder: 'Confirmez votre mot de passe',
       registerBtn: 'Créer un compte',
       registering: 'Création du compte...',
       haveAccount: 'Vous avez déjà un compte?',
@@ -139,9 +166,15 @@ const Register = () => {
       title: 'Kora Konti',
       subtitle: 'Injira muri Absolute Computer Solution',
       username: 'Izina',
+      usernamePlaceholder: 'johndoe123',
+      email: 'Aderesi imeri',
+      emailPlaceholder: 'john@example.com',
       phoneNumber: 'Numero ya terefone',
+      phonePlaceholder: '+250781234567',
       password: 'Ijambobanga',
+      passwordPlaceholder: 'Andika ijambobanga',
       confirmPassword: 'Emeza ijambobanga',
+      confirmPlaceholder: 'Emeza ijambobanga',
       registerBtn: 'Kora Konti',
       registering: 'Turakora konti...',
       haveAccount: 'Ufite konti?',
@@ -252,11 +285,35 @@ const Register = () => {
                         required
                         value={formData.username}
                         onChange={handleChange}
-                        className={`appearance-none relative block w-full px-3 py-3 pl-10 border ${errors.username ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
-                        placeholder="johndoe123"
+                        placeholder={text.usernamePlaceholder}
+                        className={`appearance-none relative block w-full px-4 py-3 pl-10 border ${errors.username ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
                       />
                     </div>
                     {errors.username && <p className="mt-1 text-xs text-red-500">{errors.username}</p>}
+                    <p className="mt-1 text-xs text-gray-500">Choose a unique username for your account</p>
+                  </div>
+
+                  {/* Email Address - NEW FIELD */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      {text.email} *
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <FaEnvelope className="h-5 w-5 text-gray-400" />
+                      </div>
+                      <input
+                        type="email"
+                        name="email"
+                        required
+                        value={formData.email}
+                        onChange={handleChange}
+                        placeholder={text.emailPlaceholder}
+                        className={`appearance-none relative block w-full px-4 py-3 pl-10 border ${errors.email ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
+                      />
+                    </div>
+                    {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email}</p>}
+                    <p className="mt-1 text-xs text-gray-500">We'll send order confirmations and updates to this email</p>
                   </div>
 
                   {/* Phone Number */}
@@ -274,11 +331,12 @@ const Register = () => {
                         required
                         value={formData.phoneNumber}
                         onChange={handleChange}
-                        className={`appearance-none relative block w-full px-3 py-3 pl-10 border ${errors.phoneNumber ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
-                        placeholder="+1234567890"
+                        placeholder={text.phonePlaceholder}
+                        className={`appearance-none relative block w-full px-4 py-3 pl-10 border ${errors.phoneNumber ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
                       />
                     </div>
                     {errors.phoneNumber && <p className="mt-1 text-xs text-red-500">{errors.phoneNumber}</p>}
+                    <p className="mt-1 text-xs text-gray-500">Include country code for international numbers</p>
                   </div>
 
                   {/* Password */}
@@ -296,11 +354,12 @@ const Register = () => {
                         required
                         value={formData.password}
                         onChange={handleChange}
-                        className={`appearance-none relative block w-full px-3 py-3 pl-10 border ${errors.password ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
-                        placeholder="••••••••"
+                        placeholder={text.passwordPlaceholder}
+                        className={`appearance-none relative block w-full px-4 py-3 pl-10 border ${errors.password ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
                       />
                     </div>
                     {errors.password && <p className="mt-1 text-xs text-red-500">{errors.password}</p>}
+                    <p className="mt-1 text-xs text-gray-500">Password must be at least 6 characters long</p>
                   </div>
 
                   {/* Confirm Password */}
@@ -318,8 +377,8 @@ const Register = () => {
                         required
                         value={formData.confirmPassword}
                         onChange={handleChange}
-                        className={`appearance-none relative block w-full px-3 py-3 pl-10 border ${errors.confirmPassword ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
-                        placeholder="••••••••"
+                        placeholder={text.confirmPlaceholder}
+                        className={`appearance-none relative block w-full px-4 py-3 pl-10 border ${errors.confirmPassword ? 'border-red-500' : 'border-gray-300'} dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-dark-yellow focus:border-transparent transition`}
                       />
                     </div>
                     {errors.confirmPassword && <p className="mt-1 text-xs text-red-500">{errors.confirmPassword}</p>}

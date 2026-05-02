@@ -368,6 +368,22 @@ export const LanguageProvider = ({ children }) => {
   );
 };
 
+
+
+  export   const saveLanguagePreference = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) {
+      await axios.post('/users/language', { language }, {
+        headers: { 'x-auth-token': token }
+      });
+    }
+  } catch (err) {
+    // Silently fail - language preference is already saved locally
+    console.error('Error saving language preference:', err);
+  }
+};
+
 export const useLanguage = () => {
   const context = useContext(LanguageContext);
   if (!context) {

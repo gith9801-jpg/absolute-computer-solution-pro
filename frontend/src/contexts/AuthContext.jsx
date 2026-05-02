@@ -47,88 +47,115 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
     }
   };
-
-  const register = async (userData) => {
-    try {
-      const res = await axios.post('/auth/register', userData);
-      localStorage.setItem('token', res.data.token);
-      if (res.data.user) {
-        localStorage.setItem('user', JSON.stringify(res.data.user));
-        if (res.data.user.id) {
-          localStorage.setItem('userId', res.data.user.id);
-        }
-      }
-      setToken(res.data.token);
-      setUser(res.data.user);
-      axios.defaults.headers.common['x-auth-token'] = res.data.token;
-      toast.success('Registration successful!');
-      return { success: true, user: res.data.user };
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Registration failed');
-      return { success: false, user: null };
-    }
-  };
-
-  const login = async (identifier, password) => {
-    try {
-      const res = await axios.post('/auth/login', { identifier, password });
-      localStorage.setItem('token', res.data.token);
-      if (res.data.user) {
-        localStorage.setItem('user', JSON.stringify(res.data.user));
-        if (res.data.user.id) {
-          localStorage.setItem('userId', res.data.user.id);
-        }
-      }
-      setToken(res.data.token);
-      setUser(res.data.user);
-      axios.defaults.headers.common['x-auth-token'] = res.data.token;
-      
-      // Dispatch a custom event that CartContext can listen to
-      window.dispatchEvent(new Event('userLoggedIn'));
-      
-      toast.success('Login successful!');
-      return { success: true, user: res.data.user };
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Login failed');
-      return { success: false, user: null };
-    }
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('userId');
-    localStorage.removeItem('user');
-    setToken(null);
-    setUser(null);
-    delete axios.defaults.headers.common['x-auth-token'];
+const register = async (userData) => {
+  try {
+    const res = await axios.post('/auth/register', {
+      username: userData.username,
+      email: userData.email,
+      phoneNumber: userData.phoneNumber,
+      password: userData.password
+    });
     
-    // Dispatch a custom event that CartContext can listen to
-    window.dispatchEvent(new Event('userLoggedOut'));
-    
-    toast.success('Logged out successfully');
-    window.location.href = '/';
-  };
-
-  const updateUser = async (userData) => {
-    try {
-      const userId = user?.id || localStorage.getItem('userId');
-      if (!userId) {
-        toast.error('User ID not found');
-        return false;
+    localStorage.setItem('token', res.data.token);
+    if (res.data.user) {
+      localStorage.setItem('user', JSON.stringify(res.data.user));
+      if (res.data.user.id) {
+        localStorage.setItem('userId', res.data.user.id);
       }
-      
-      const res = await axios.put(`/users/${userId}`, userData);
-      const updatedUser = res.data;
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      toast.success('Profile updated successfully!');
-      return true;
-    } catch (err) {
-      console.error('Update error:', err);
-      toast.error(err.response?.data?.message || 'Update failed');
+    }
+    setToken(res.data.token);
+    setUser(res.data.user);
+    axios.defaults.headers.common['x-auth-token'] = res.data.token;
+    
+    toast.success('Registration successful!');
+    return { success: true, user: res.data.user };
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Registration failed');
+    return { success: false, user: null };
+  }
+};
+const login = async (identifier, password) => {
+  try {
+    const res = await axios.post('/auth/login', { identifier, password });
+    localStorage.setItem('token', res.data.token);
+    if (res.data.user) {
+      localStorage.setItem('user', JSON.stringify(res.data.user));
+      if (res.data.user.id) {
+        localStorage.setItem('userId', res.data.user.id);
+      }
+    }
+    setToken(res.data.token);
+    setUser(res.data.user);
+    axios.defaults.headers.common['x-auth-token'] = res.data.token;
+    
+    // Dispatch event for cart to merge
+    window.dispatchEvent(new Event('userLoggedIn'));
+    
+    toast.success('Login successful!');
+    return { success: true, user: res.data.user };
+  } catch (err) {
+    toast.error(err.response?.data?.message || 'Login failed');
+    return { success: false, user: null };
+  }
+};
+const logout = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  localStorage.removeItem('userId');
+  // DO NOT clear cart data
+  // DO NOT clear guestId
+  
+  setUser(null);
+  setToken(null);
+  delete axios.defaults.headers.common['x-auth-token'];
+  
+  // Dispatch event for cart to switch to guest mode
+  window.dispatchEvent(new Event('userLoggedOut'));
+  
+  toast.success('Logged out successfully');
+  window.location.href = '/';
+};
+const updateUser = async (userData) => {
+  try {
+    const userId = user?.id || localStorage.getItem('userId');
+    if (!userId) {
+      toast.error('User ID not found');
       return false;
     }
-  };
+    
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast.error('Authentication required');
+      return false;
+    }
+    
+    // Prepare update data
+    const updatePayload = {};
+    if (userData.username !== undefined && userData.username) updatePayload.username = userData.username;
+    if (userData.phoneNumber !== undefined && userData.phoneNumber) updatePayload.phoneNumber = userData.phoneNumber;
+    if (userData.location !== undefined) updatePayload.location = userData.location;
+    if (userData.password !== undefined && userData.password.trim() !== '') {
+      updatePayload.password = userData.password;
+    }
+    
+    console.log('Updating user with data:', { ...updatePayload, password: updatePayload.password ? '***' : undefined });
+    
+    const res = await axios.put(`/users/${userId}`, updatePayload, {
+      headers: { 'x-auth-token': token }
+    });
+    
+    const updatedUser = { ...user, ...res.data };
+    setUser(updatedUser);
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+    
+    toast.success('Profile updated successfully!');
+    return true;
+  } catch (err) {
+    console.error('Update error:', err);
+    toast.error(err.response?.data?.message || 'Update failed');
+    return false;
+  }
+};
 
   const uploadProfileImage = async (file) => {
     try {
@@ -147,6 +174,7 @@ export const AuthProvider = ({ children }) => {
         const updatedUser = { ...user, profileImage: res.data.imageUrl };
         setUser(updatedUser);
         localStorage.setItem('user', JSON.stringify(updatedUser));
+        toast.success('Profile image updated successfully!');
         return res.data.imageUrl;
       }
       return null;

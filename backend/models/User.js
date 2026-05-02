@@ -4,13 +4,18 @@ const userSchema = new mongoose.Schema({
   username: {
     type: String,
     required: true,
-    // unique: true,
     trim: true
   },
   phoneNumber: {
     type: String,
     required: true,
     unique: true
+  },
+  email: {
+    type: String,
+    required: false,
+    trim: true,
+    lowercase: true
   },
   password: {
     type: String,
@@ -33,10 +38,29 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  // Password reset fields
+  resetPasswordToken: {
+    type: String,
+    default: null
+  },
+  resetPasswordExpires: {
+    type: Date,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
   }
+});
+
+// Update the updatedAt timestamp on save
+userSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
+  next();
 });
 
 module.exports = mongoose.model('User', userSchema);

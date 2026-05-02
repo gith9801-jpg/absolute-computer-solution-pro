@@ -135,15 +135,17 @@ const Home = () => {
     }
   };
 
-  const handleAddToCart = async (product) => {
-    if (!user) {
-      toast.error('Please login to add items to cart');
-      navigate('/login');
-      return;
-    }
-    addToCart(product);
-  };
-
+const handleAddToCart = async (product) => {
+  // NO login check - remove any if(!user) condition
+  console.log('Adding to cart:', product.name);
+  
+  const itemType = product.isService ? 'service' : 'product';
+  const success = await addToCart(product, 1, itemType);
+  
+  if (success) {
+    console.log('Added successfully, cart updated');
+  }
+};
   const handleToggleWishlist = (product) => {
     let newWishlist;
     if (wishlist.includes(product._id)) {
@@ -347,7 +349,7 @@ const Home = () => {
 
       {/* Flash Sale Banner */}
       <section className="container mx-auto px-4 mt-8">
-        <div className="bg-red-500 rounded-xl p-6 text-white">
+        <div className="bg-yellow-500 rounded-xl p-6 text-white">
           <div className="flex flex-wrap justify-between items-center gap-4">
             <div className="flex items-center space-x-4">
               <FaBolt className="text-3xl animate-pulse" />

@@ -69,6 +69,149 @@ body.light-mode {
 .dark-mode ::-webkit-scrollbar-track {
   background: #1a1a1a;
 }
+/* ==================== DARK MODE OVERRIDES ==================== */
+
+/* Dark mode text colors - Force all text to be white in dark mode */
+.dark-mode,
+.dark-mode body,
+.dark-mode .text-gray-900,
+.dark-mode .text-gray-800,
+.dark-mode .text-gray-700,
+.dark-mode .text-gray-600,
+.dark-mode .text-gray-500,
+.dark-mode p,
+.dark-mode h1,
+.dark-mode h2,
+.dark-mode h3,
+.dark-mode h4,
+.dark-mode h5,
+.dark-mode h6,
+.dark-mode span:not(.text-yellow-500):not(.text-dark-yellow),
+.dark-mode div:not(.bg-yellow-500):not(.bg-dark-yellow),
+.dark-mode label {
+  color: #f3f4f6 !important;
+}
+
+/* Keep yellow text colors */
+.dark-mode .text-yellow-500,
+.dark-mode .text-dark-yellow,
+.dark-mode .bg-yellow-500 span,
+.dark-mode .bg-dark-yellow span {
+  color: #000000 !important;
+}
+
+/* Dark mode backgrounds */
+.dark-mode,
+.dark-mode body,
+.dark-mode .bg-white,
+.dark-mode .bg-gray-50,
+.dark-mode .bg-gray-100,
+.dark-mode .bg-gray-200 {
+  background-color: #111827 !important;
+}
+
+.dark-mode .bg-gray-800,
+.dark-mode .bg-gray-900 {
+  background-color: #0f0f0f !important;
+}
+
+.dark-mode .card,
+.dark-mode .bg-white\/90 {
+  background-color: #1f2937 !important;
+}
+
+/* Dark mode borders */
+.dark-mode .border,
+.dark-mode .border-gray-200,
+.dark-mode .border-gray-300,
+.dark-mode .border-gray-100 {
+  border-color: #374151 !important;
+}
+
+/* Dark mode inputs */
+.dark-mode input,
+.dark-mode textarea,
+.dark-mode select {
+  background-color: #374151 !important;
+  color: #f3f4f6 !important;
+  border-color: #4b5563 !important;
+}
+
+.dark-mode input::placeholder,
+.dark-mode textarea::placeholder {
+  color: #9ca3af !important;
+}
+
+/* Dark mode buttons */
+.dark-mode .bg-dark-yellow,
+.dark-mode .bg-yellow-500 {
+  background-color: #D4A017 !important;
+  color: #000000 !important;
+}
+
+.dark-mode button:not(.bg-yellow-500):not(.bg-dark-yellow) {
+  color: #f3f4f6 !important;
+}
+
+/* Dark mode hover effects */
+.dark-mode .hover\:bg-gray-100:hover {
+  background-color: #374151 !important;
+}
+
+.dark-mode .hover\:bg-gray-50:hover {
+  background-color: #374151 !important;
+}
+
+/* Dark mode table */
+.dark-mode table,
+.dark-mode thead,
+.dark-mode tbody,
+.dark-mode tr,
+.dark-mode td,
+.dark-mode th {
+  background-color: #1f2937 !important;
+  color: #f3f4f6 !important;
+  border-color: #374151 !important;
+}
+
+/* Dark mode modal */
+.dark-mode .fixed.bg-white,
+.dark-mode .fixed .bg-white {
+  background-color: #1f2937 !important;
+}
+
+/* Dark mode dropdown */
+.dark-mode .absolute.bg-white,
+.dark-mode .absolute .bg-white {
+  background-color: #1f2937 !important;
+}
+
+/* Dark mode notification dropdown */
+.dark-mode .bg-blue-50 {
+  background-color: #1e3a5f !important;
+}
+
+/* Dark mode shadow */
+.dark-mode .shadow-lg,
+.dark-mode .shadow-md,
+.dark-mode .shadow-xl {
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Keep brand colors */
+.dark-mode .text-dark-yellow {
+  color: #D4A017 !important;
+}
+
+/* Ensure icons are visible */
+.dark-mode svg:not(.text-yellow-500):not(.text-dark-yellow):not(.text-red-500):not(.text-green-500) {
+  color: #d1d5db !important;
+}
+
+.dark-mode svg.text-yellow-500,
+.dark-mode svg.text-dark-yellow {
+  color: #D4A017 !important;
+}
 
 /* ==================== ANIMATIONS ==================== */
 @keyframes fade-in-up {

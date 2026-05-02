@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { FaPhone, FaUser, FaLock, FaArrowRight, FaLaptop, FaShieldAlt, FaHeadset, FaTruck } from 'react-icons/fa';
-import { showSuccessAlert, showErrorAlert, showLoadingAlert, showInfoAlert } from '../utils/sweetAlert';
+import { showSuccessAlert, showErrorAlert, showLoadingAlert } from '../utils/sweetAlert';
 
 const Login = () => {
   const { login } = useAuth();
@@ -23,36 +23,31 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     
-    // Show loading alert
-  showLoadingAlert('Logging in...', 'Please wait while we verify your credentials');
+    showLoadingAlert('Logging in...', 'Please wait while we verify your credentials');
     
     const result = await login(formData.identifier, formData.password);
     
-    // Close loading alert using Swal directly
     import('sweetalert2').then(Swal => {
       Swal.close();
     });
     
     if (result.success && result.user) {
       if (result.user.role === 'admin') {
-        // showSuccessAlert('Welcome Admin!', 'Redirecting to dashboard...', 1500);
         setTimeout(() => {
           navigate('/admin');
         }, 1500);
       } else {
-        // showSuccessAlert('Welcome back! Redirecting to home page...', 1500);
         setTimeout(() => {
           navigate('/');
         }, 1500);
       }
     } else {
-      // showErrorAlert('Login Failed', 'Invalid username/phone number or password. Please try again.');
+      showErrorAlert('Login Failed', 'Invalid username/phone number or password. Please try again.');
     }
     
     setLoading(false);
   };
 
-  // Rest of your component remains the same...
   const content = {
     en: {
       title: 'Welcome Back',
@@ -233,16 +228,12 @@ const Login = () => {
                   </div>
 
                   <div className="text-sm">
-                    <a 
-                      href="#" 
-                      onClick={(e) => {
-                        e.preventDefault();
-                        showInfoAlert('Forgot Password?', 'Please contact support to reset your password.');
-                      }}
+                    <Link 
+                      to="/forgot-password"
                       className="font-medium text-dark-yellow hover:text-yellow-600 transition"
                     >
                       {text.forgotPassword}
-                    </a>
+                    </Link>
                   </div>
                 </div>
 

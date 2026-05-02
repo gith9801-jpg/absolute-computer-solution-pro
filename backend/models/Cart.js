@@ -27,7 +27,6 @@ const cartSchema = new mongoose.Schema({
   userId: {
     type: String,
     required: true,
-    unique: false,
     index: true
   },
   items: [cartItemSchema],
@@ -41,7 +40,6 @@ const cartSchema = new mongoose.Schema({
   }
 });
 
-// Update updatedAt on save
 cartSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
   next();

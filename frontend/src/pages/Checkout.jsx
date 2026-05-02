@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import axios from 'axios';
-import toast from 'react-hot-toast';
 import { FaMapMarker, FaPhone, FaUser, FaCreditCard, FaTruck, FaSpinner } from 'react-icons/fa';
+import { showErrorAlert, showLoadingAlert, closeAlert, showSuccessAlert } from '../utils/sweetAlert';
 
 const Checkout = () => {
   const { cart, getCartTotal, clearCart } = useCart();
@@ -14,9 +14,9 @@ const Checkout = () => {
   const navigate = useNavigate();
   
   const [formData, setFormData] = useState({
-    name: user?.username || '',
-    phone: user?.phoneNumber || '',
-    address: user?.location || '',
+    name: '',
+    phone: '',
+    address: '',
     city: 'Red Deer',
     postalCode: '',
     paymentMethod: 'cash'
@@ -24,56 +24,94 @@ const Checkout = () => {
   
   const [loading, setLoading] = useState(false);
 
+  // Check if user is logged in, redirect to login if not
+  useEffect(() => {
+    if (!user) {
+      showErrorAlert('Login Required', 'Please login to proceed to checkout');
+      navigate('/login');
+    } else {
+      // Pre-fill form with user data
+      setFormData({
+        name: user?.username || '',
+        phone: user?.phoneNumber || '',
+        address: user?.location || '',
+        city: 'Red Deer',
+        postalCode: '',
+        paymentMethod: 'cash'
+      });
+    }
+  }, [user, navigate]);
+
+useEffect(() => {
+  if (!user) {
+    // Save current cart to localStorage before redirect
+    localStorage.setItem('redirect_after_login', '/checkout');
+    showErrorAlert('Login Required', 'Please login to complete your purchase');
+    navigate('/login');
+  }
+}, [user]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  
-  if (!formData.name || !formData.phone || !formData.address) {
-    toast.error('Please fill in all required fields');
-    return;
-  }
-  
-  setLoading(true);
-  
-const orderData = {
-  items: cart.map(item => ({
-    product: item.product._id,
-    name: item.product.name,
-    price: item.product.price,
-    quantity: item.quantity,
-    itemType: item.itemType
-  })),
-    totalAmount: getCartTotal(),
-    customerInfo: {
-      name: formData.name,
-      phone: formData.phone,
-      address: `${formData.address}, ${formData.city}, ${formData.postalCode || ''}`
-    },
-    paymentMethod: formData.paymentMethod
-  };
-  
-  try {
-    const response = await axios.post('/orders', orderData);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     
-    if (response.data) {
-      toast.success('Order placed successfully!');
-      clearCart();
-      // Fix: Use setTimeout to avoid rendering during navigation
-      setTimeout(() => {
-        navigate('/dashboard', { replace: true });
-      }, 100);
+    if (!user) {
+      showErrorAlert('Login Required', 'Please login to place your order');
+      navigate('/login');
+      return;
     }
-  } catch (err) {
-    console.error('Order error:', err.response?.data || err.message);
-    toast.error(err.response?.data?.message || 'Failed to place order. Please try again.');
-  } finally {
-    setLoading(false);
-  }
-};
+    
+    if (!formData.name || !formData.phone || !formData.address) {
+      showErrorAlert('Missing Information', 'Please fill in all required fields');
+      return;
+    }
+    
+    setLoading(true);
+    showLoadingAlert('Processing Order...', 'Please wait while we place your order');
+    
+    const orderData = {
+      items: cart.map(item => ({
+        product: item.product._id,
+        name: item.product.name,
+        price: item.product.price,
+        quantity: item.quantity,
+        itemType: item.itemType
+      })),
+      totalAmount: getCartTotal(),
+      customerInfo: {
+        name: formData.name,
+        phone: formData.phone,
+        address: `${formData.address}, ${formData.city}, ${formData.postalCode || ''}`
+      },
+      paymentMethod: formData.paymentMethod,
+      userId: user.id
+    };
+    
+    try {
+      const response = await axios.post('/orders', orderData, {
+        headers: { 'x-auth-token': token }
+      });
+      
+      if (response.data) {
+        closeAlert();
+        showSuccessAlert('Order Placed!', 'Your order has been placed successfully. Redirecting to dashboard...', 2000);
+        clearCart();
+        
+        setTimeout(() => {
+          navigate('/dashboard', { replace: true });
+        }, 2000);
+      }
+    } catch (err) {
+      closeAlert();
+      console.error('Order error:', err.response?.data || err.message);
+      showErrorAlert('Order Failed', err.response?.data?.message || 'Failed to place order. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const content = {
     en: {
@@ -145,8 +183,8 @@ const orderData = {
   const shippingCost = getCartTotal() > 100 ? 0 : 9.99;
   const grandTotal = getCartTotal() + shippingCost;
 
-  if (cart.length === 0) {
-    navigate('/cart');
+  // Don't render if cart is empty (will redirect)
+  if (cart.length === 0 && !loading) {
     return null;
   }
 

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Order = require('../models/Order');
 const auth = require('../middleware/auth');
+const { sendNotification, sendAdminNotification } = require('../utils/notifications');
 
 // Create new order
 router.post('/', auth, async (req, res) => {
@@ -43,7 +44,7 @@ router.post('/', auth, async (req, res) => {
       const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(item.product);
       
       return {
-        // Only set product field if it's a valid ObjectId, otherwise leave undefined
+        // Only set product field if it's a valid ObjectId
         ...(isValidObjectId && { product: item.product }),
         name: item.name,
         price: item.price,
@@ -72,6 +73,30 @@ router.post('/', auth, async (req, res) => {
     await order.save();
     console.log('✅ Order created successfully! Order ID:', order._id);
     
+    // Send notification to customer (if notification system exists)
+    try {
+      const { sendNotification, sendAdminNotification } = require('../utils/notifications');
+      if (sendNotification) {
+        await sendNotification(
+          req.user.id,
+          'Order Placed Successfully!',
+          `Your order #${order._id.toString().slice(-8)} has been placed successfully. Total: $${totalAmount.toFixed(2)}`,
+          'order',
+          { orderId: order._id, totalAmount, status: 'pending' }
+        );
+        
+        await sendAdminNotification(
+          'New Order Received!',
+          `Order #${order._id.toString().slice(-8)} has been placed by ${customerInfo.name}. Total: $${totalAmount.toFixed(2)}`,
+          'order',
+          { orderId: order._id, customerName: customerInfo.name, totalAmount }
+        );
+      }
+    } catch (notifErr) {
+      console.error('Error sending notifications:', notifErr);
+      // Don't fail the order if notification fails
+    }
+    
     res.status(201).json({ 
       success: true, 
       order: order,
@@ -83,8 +108,7 @@ router.post('/', auth, async (req, res) => {
     console.error('Error stack:', error.stack);
     res.status(500).json({ 
       success: false, 
-      message: error.message || 'Internal server error while creating order',
-      error: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      message: error.message || 'Internal server error while creating order'
     });
   }
 });
@@ -131,7 +155,6 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(404).json({ message: 'Order not found' });
     }
     
-    // Check if user owns the order or is admin
     if (order.user.toString() !== req.user.id && req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
@@ -157,7 +180,9 @@ router.put('/:id/status', auth, async (req, res) => {
       return res.status(404).json({ message: 'Order not found' });
     }
     
+    const oldStatus = order.status;
     order.status = status;
+    
     if (message) {
       order.notifications.push({ 
         message: message, 
@@ -166,6 +191,45 @@ router.put('/:id/status', auth, async (req, res) => {
     }
     
     await order.save();
+    
+    // Send notification to customer about status change
+    let notificationTitle = '';
+    let notificationMessage = '';
+    
+    switch(status) {
+      case 'confirmed':
+        notificationTitle = 'Order Confirmed!';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} has been confirmed. We'll notify you when it's shipped.`;
+        break;
+      case 'processing':
+        notificationTitle = 'Order Being Processed';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} is now being processed.`;
+        break;
+      case 'shipped':
+        notificationTitle = 'Order Shipped!';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} has been shipped! Track your package for delivery updates.`;
+        break;
+      case 'delivered':
+        notificationTitle = 'Order Delivered!';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} has been delivered. Thank you for shopping with us!`;
+        break;
+      case 'cancelled':
+        notificationTitle = 'Order Cancelled';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} has been cancelled.`;
+        break;
+      default:
+        notificationTitle = 'Order Status Updated';
+        notificationMessage = `Your order #${order._id.toString().slice(-8)} status has been updated to ${status}.`;
+    }
+    
+    await sendNotification(
+      order.user,
+      notificationTitle,
+      notificationMessage,
+      'order',
+      { orderId: order._id, status, oldStatus }
+    );
+    
     res.json(order);
   } catch (error) {
     console.error('Error updating order:', error);
@@ -182,7 +246,6 @@ router.put('/:id/cancel', auth, async (req, res) => {
       return res.status(404).json({ message: 'Order not found' });
     }
     
-    // Check if user owns order or is admin
     if (order.user.toString() !== req.user.id && req.user.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
@@ -198,6 +261,24 @@ router.put('/:id/cancel', auth, async (req, res) => {
     });
     
     await order.save();
+    
+    // Send notification to customer
+    await sendNotification(
+      order.user,
+      'Order Cancelled',
+      `Your order #${order._id.toString().slice(-8)} has been cancelled. If this was a mistake, please contact support.`,
+      'order',
+      { orderId: order._id, status: 'cancelled' }
+    );
+    
+    // Notify admins
+    await sendAdminNotification(
+      'Order Cancelled',
+      `Order #${order._id.toString().slice(-8)} has been cancelled by the customer.`,
+      'order',
+      { orderId: order._id }
+    );
+    
     res.json(order);
   } catch (error) {
     console.error('Error cancelling order:', error);

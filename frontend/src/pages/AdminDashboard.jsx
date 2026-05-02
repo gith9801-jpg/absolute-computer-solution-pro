@@ -145,11 +145,13 @@ const updateOrderStatus = async (orderId, status) => {
   const [uploadingProductImage, setUploadingProductImage] = useState(false);
   const [uploadingImageIndex, setUploadingImageIndex] = useState(null);
   
-  const [profileForm, setProfileForm] = useState({
-    username: '',
-    phoneNumber: '',
-    location: ''
-  });
+const [profileForm, setProfileForm] = useState({
+  username: '',
+  phoneNumber: '',
+  location: '',
+  newPassword: '',
+  confirmPassword: ''
+});
 
   
   // Modal states
@@ -676,54 +678,98 @@ const setupSocket = () => {
     }
   };
 
-  // Profile Management
-  const handleProfileUpdate = async () => {
-    try {
-      const success = await updateUser(profileForm);
-      if (success) {
-        setEditingProfile(false);
-        toast.success('Profile updated successfully');
-        fetchDashboardData();
-      }
-    } catch (err) {
-      toast.error('Failed to update profile');
-    }
-  };
-
-  const handleProfileImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      toast.error('Please upload a valid image file (JPEG, PNG, GIF, or WEBP)');
+ // Profile Management
+const handleProfileUpdate = async () => {
+  // Validate passwords if they are being changed
+  if (profileForm.newPassword || profileForm.confirmPassword) {
+    if (profileForm.newPassword !== profileForm.confirmPassword) {
+      toast.error('Passwords do not match');
       return;
     }
-    
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be less than 5MB');
+    if (profileForm.newPassword.length < 6) {
+      toast.error('Password must be at least 6 characters');
       return;
     }
-    
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setProfileImagePreview(reader.result);
+  }
+  
+  try {
+    // Prepare update data
+    const updateData = {
+      username: profileForm.username,
+      phoneNumber: profileForm.phoneNumber,
+      location: profileForm.location
     };
-    reader.readAsDataURL(file);
     
-    setUploadingProfileImage(true);
-    try {
-      await uploadProfileImage(file);
-      toast.success('Profile image updated successfully!');
-      fetchDashboardData();
-    } catch (err) {
-      console.error('Upload error:', err);
-      toast.error(err.response?.data?.message || 'Failed to upload image. Please try again.');
-    } finally {
-      setUploadingProfileImage(false);
+    // Only include password if it's being changed
+    if (profileForm.newPassword && profileForm.newPassword.trim() !== '') {
+      updateData.password = profileForm.newPassword;
     }
+    
+    console.log('Sending update data:', { ...updateData, password: updateData.password ? '***' : undefined });
+    
+    const success = await updateUser(updateData);
+    
+    if (success) {
+      setEditingProfile(false);
+      // Clear password fields after successful update
+      setProfileForm(prev => ({
+        ...prev,
+        newPassword: '',
+        confirmPassword: ''
+      }));
+      fetchDashboardData();
+    }
+  } catch (err) {
+    console.error('Update error:', err);
+    toast.error(err.response?.data?.message || 'Failed to update profile');
+  }
+};
+const handleProfileImageUpload = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+  if (!allowedTypes.includes(file.type)) {
+    toast.error('Please upload a valid image file (JPEG, PNG, GIF, or WEBP)');
+    return;
+  }
+  
+  if (file.size > 5 * 1024 * 1024) {
+    toast.error('Image size must be less than 5MB');
+    return;
+  }
+  
+  const reader = new FileReader();
+  reader.onloadend = () => {
+    setProfileImagePreview(reader.result);
   };
+  reader.readAsDataURL(file);
+  
+  setUploadingProfileImage(true);
+  try {
+    await uploadProfileImage(file);
+    toast.success('Profile image updated successfully!');
+    fetchDashboardData();
+  } catch (err) {
+    console.error('Upload error:', err);
+    toast.error(err.response?.data?.message || 'Failed to upload image. Please try again.');
+  } finally {
+    setUploadingProfileImage(false);
+  }
+};
 
+// Cancel edit function
+const cancelEdit = () => {
+  setEditingProfile(false);
+  setProfileForm({
+    username: user?.username || '',
+    phoneNumber: user?.phoneNumber || '',
+    location: user?.location || '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  setProfileImagePreview(null);
+};
   // Service CRUD
   const handleAddService = async () => {
     try {
@@ -1254,16 +1300,87 @@ const handleUpdateCategory = async () => {
           </div>
           
           <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div><label className="block text-sm font-medium text-gray-600 mb-1">Username</label>
-              {editingProfile ? <input type="text" value={profileForm.username} onChange={(e) => setProfileForm({...profileForm, username: e.target.value})} className="w-full px-4 py-2 border rounded-lg" /> : <p className="text-lg font-semibold">{user?.username}</p>}
-            </div>
-            <div><label className="block text-sm font-medium text-gray-600 mb-1">Phone Number</label>
-              {editingProfile ? <input type="tel" value={profileForm.phoneNumber} onChange={(e) => setProfileForm({...profileForm, phoneNumber: e.target.value})} className="w-full px-4 py-2 border rounded-lg" /> : <p className="text-lg">{user?.phoneNumber}</p>}
-            </div>
-            <div className="md:col-span-2"><label className="block text-sm font-medium text-gray-600 mb-1">Location</label>
-              {editingProfile ? <textarea value={profileForm.location} onChange={(e) => setProfileForm({...profileForm, location: e.target.value})} className="w-full px-4 py-2 border rounded-lg" rows="2" /> : <p className="text-gray-600">{user?.location || 'Not specified'}</p>}
-            </div>
-          </div>
+  <div>
+    <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Username</label>
+    {editingProfile ? (
+      <input 
+        type="text" 
+        value={profileForm.username} 
+        onChange={(e) => setProfileForm({...profileForm, username: e.target.value})} 
+        className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:border-gray-600"
+      />
+    ) : (
+      <p className="text-lg font-semibold text-gray-800 dark:text-white">{user?.username}</p>
+    )}
+  </div>
+  
+  <div>
+    <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Phone Number</label>
+    {editingProfile ? (
+      <input 
+        type="tel" 
+        value={profileForm.phoneNumber} 
+        onChange={(e) => setProfileForm({...profileForm, phoneNumber: e.target.value})} 
+        className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:border-gray-600"
+      />
+    ) : (
+      <p className="text-lg text-gray-800 dark:text-white">{user?.phoneNumber}</p>
+    )}
+  </div>
+  
+  {/* Password Field - Only show when editing */}
+  {/* Password fields - only show when editing */}
+{editingProfile && (
+  <>
+    <div>
+      <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">New Password</label>
+      <input 
+        type="password" 
+        value={profileForm.newPassword} 
+        onChange={(e) => setProfileForm({...profileForm, newPassword: e.target.value})} 
+        className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:border-gray-600"
+        placeholder="Enter new password (optional)"
+      />
+      <p className="text-xs text-gray-500 mt-1">Leave blank to keep current password</p>
+    </div>
+    
+    <div>
+      <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Confirm Password</label>
+      <input 
+        type="password" 
+        value={profileForm.confirmPassword} 
+        onChange={(e) => setProfileForm({...profileForm, confirmPassword: e.target.value})} 
+        className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:border-gray-600"
+        placeholder="Confirm new password"
+      />
+    </div>
+  </>
+)}
+  
+  {/* Password display when not editing - show masked */}
+  {!editingProfile && (
+    <div>
+      <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label>
+      <p className="text-lg text-gray-800 dark:text-white">••••••••</p>
+      <p className="text-xs text-gray-500 mt-1">Click Edit Profile to change password</p>
+    </div>
+  )}
+  
+  <div className="md:col-span-2">
+    <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">Location</label>
+    {editingProfile ? (
+      <textarea 
+        value={profileForm.location} 
+        onChange={(e) => setProfileForm({...profileForm, location: e.target.value})} 
+        className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:border-gray-600"
+        rows="2" 
+        placeholder="Your address"
+      />
+    ) : (
+      <p className="text-gray-600 dark:text-gray-400">{user?.location || 'Not specified'}</p>
+    )}
+  </div>
+</div>
         </div>
       </div>
 

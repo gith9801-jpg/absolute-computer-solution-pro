@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import axios from 'axios';
+import io from 'socket.io-client';
 import { 
   FaShoppingCart, FaUser, FaSearch, FaBars, FaTimes, 
   FaPhone, FaMapMarkerAlt, FaEnvelope, FaGlobe, FaTachometerAlt,
@@ -25,6 +27,7 @@ const UserNavbar = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [socket, setSocket] = useState(null);
   const notificationsRef = useRef(null);
 
   useEffect(() => {
@@ -36,16 +39,123 @@ const UserNavbar = () => {
     }
   }, [cart, getCartCount]);
 
-  // Load notifications from localStorage
-  useEffect(() => {
-    const savedNotifications = localStorage.getItem('user_notifications');
-    if (savedNotifications) {
-      const parsed = JSON.parse(savedNotifications);
-      setNotifications(parsed);
-      setUnreadCount(parsed.filter(n => !n.read).length);
+  // Load notifications from backend
+  const loadNotifications = async () => {
+    if (!user) return;
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get('/notifications', {
+        headers: { 'x-auth-token': token }
+      });
+      setNotifications(res.data.notifications || []);
+      setUnreadCount(res.data.unreadCount || 0);
+    } catch (err) {
+      console.error('Error loading notifications:', err);
     }
+  };
+
+  // Mark notification as read
+  const markAsRead = async (notificationId) => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.put(`/notifications/${notificationId}/read`, {}, {
+        headers: { 'x-auth-token': token }
+      });
+      setNotifications(prev => prev.map(n => 
+        n._id === notificationId ? { ...n, read: true } : n
+      ));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (err) {
+      console.error('Error marking notification read:', err);
+    }
+  };
+
+  // Mark all as read
+  const markAllAsRead = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.put('/notifications/read-all', {}, {
+        headers: { 'x-auth-token': token }
+      });
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setUnreadCount(0);
+      toast.success('All notifications marked as read');
+    } catch (err) {
+      console.error('Error marking all read:', err);
+    }
+  };
+
+  // Clear all notifications
+  const clearAllNotifications = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.delete('/notifications', {
+        headers: { 'x-auth-token': token }
+      });
+      setNotifications([]);
+      setUnreadCount(0);
+      toast.success('All notifications cleared');
+    } catch (err) {
+      console.error('Error clearing notifications:', err);
+    }
+  };
+
+  // Delete single notification
+  const deleteNotification = async (notificationId, e) => {
+    e.stopPropagation();
+    try {
+      const token = localStorage.getItem('token');
+      const notification = notifications.find(n => n._id === notificationId);
+      await axios.delete(`/notifications/${notificationId}`, {
+        headers: { 'x-auth-token': token }
+      });
+      setNotifications(prev => prev.filter(n => n._id !== notificationId));
+      if (notification && !notification.read) {
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      }
+      toast.success('Notification removed');
+    } catch (err) {
+      console.error('Error deleting notification:', err);
+    }
+  };
+
+  // Setup socket for real-time notifications
+  useEffect(() => {
+    if (!user) return;
     
-    // Load dark mode preference
+    // Load initial notifications
+    loadNotifications();
+    
+    // Connect to socket
+    const newSocket = io('http://localhost:5000', {
+      transports: ['websocket', 'polling']
+    });
+    
+    newSocket.on('connect', () => {
+      console.log('Notification socket connected');
+      newSocket.emit('joinRoom', { userId: user.id, role: user.role || 'user' });
+    });
+    
+    newSocket.on('newNotification', (notification) => {
+      console.log('New notification received:', notification);
+      setNotifications(prev => [notification, ...prev]);
+      setUnreadCount(prev => prev + 1);
+      // Show toast for new notification
+      toast(notification.title, {
+        icon: notification.type === 'success' ? '✅' : notification.type === 'error' ? '❌' : '🔔',
+        duration: 5000,
+      });
+    });
+    
+    setSocket(newSocket);
+    
+    return () => {
+      if (newSocket) newSocket.close();
+    };
+  }, [user]);
+
+  // Load dark mode preference
+  useEffect(() => {
     const savedDarkMode = localStorage.getItem('darkMode');
     if (savedDarkMode === 'true') {
       setDarkMode(true);
@@ -85,6 +195,7 @@ const UserNavbar = () => {
   };
 
   const handleLogout = () => {
+    if (socket) socket.close();
     logout();
     navigate('/');
     setIsMenuOpen(false);
@@ -96,51 +207,6 @@ const UserNavbar = () => {
     const currentIndex = languages.indexOf(language);
     const nextIndex = (currentIndex + 1) % languages.length;
     setLanguage(languages[nextIndex]);
-  };
-
-  // Add notification
-  const addNotification = (title, message, type = 'info') => {
-    const newNotification = {
-      id: Date.now(),
-      title,
-      message,
-      type,
-      read: false,
-      createdAt: new Date().toISOString()
-    };
-    setNotifications(prev => [newNotification, ...prev]);
-    setUnreadCount(prev => prev + 1);
-    localStorage.setItem('user_notifications', JSON.stringify([newNotification, ...notifications]));
-    toast.success(title);
-  };
-
-  // Mark notification as read
-  const markAsRead = (notificationId) => {
-    setNotifications(prev => prev.map(notif => 
-      notif.id === notificationId ? { ...notif, read: true } : notif
-    ));
-    setUnreadCount(prev => Math.max(0, prev - 1));
-    
-    const updatedNotifications = notifications.map(notif => 
-      notif.id === notificationId ? { ...notif, read: true } : notif
-    );
-    localStorage.setItem('user_notifications', JSON.stringify(updatedNotifications));
-  };
-
-  // Mark all as read
-  const markAllAsRead = () => {
-    setNotifications(prev => prev.map(notif => ({ ...notif, read: true })));
-    setUnreadCount(0);
-    localStorage.setItem('user_notifications', JSON.stringify(notifications.map(notif => ({ ...notif, read: true }))));
-    toast.success('All notifications marked as read');
-  };
-
-  // Clear all notifications
-  const clearAllNotifications = () => {
-    setNotifications([]);
-    setUnreadCount(0);
-    localStorage.removeItem('user_notifications');
-    toast.success('All notifications cleared');
   };
 
   // Navigation items with translation keys
@@ -165,6 +231,24 @@ const UserNavbar = () => {
     }
     
     return items;
+  };
+
+  // Get notification icon based on type
+  const getNotificationIcon = (type) => {
+    switch(type) {
+      case 'success':
+        return <FaCheckCircle className="text-green-500" />;
+      case 'error':
+        return <FaTimes className="text-red-500" />;
+      case 'order':
+        return <FaShoppingCart className="text-blue-500" />;
+      case 'product':
+        return <FaBox className="text-purple-500" />;
+      case 'service':
+        return <FaWrench className="text-orange-500" />;
+      default:
+        return <FaInfoCircle className="text-blue-500" />;
+    }
   };
 
   return (
@@ -227,7 +311,6 @@ const UserNavbar = () => {
               <div className="w-8 h-8 bg-yellow-500 rounded-lg flex items-center justify-center">
                 <span className="text-black font-bold text-lg">AC</span>
               </div>
-              {/* <span className="text-lg font-bold text-gray-800 dark:text-white hidden sm:block">ABSOL</span> */}
             </Link>
 
             {/* Desktop Navigation */}
@@ -262,7 +345,7 @@ const UserNavbar = () => {
               </form>
             </div>
 
-            {/* Right Icons - Cart, Notifications, Dark Mode, User */}
+            {/* Right Icons */}
             <div className="flex items-center space-x-3">
               {/* Cart Icon */}
               <Link to="/cart" className="relative">
@@ -290,7 +373,7 @@ const UserNavbar = () => {
                 
                 {/* Notifications Dropdown */}
                 {showNotifications && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-xl shadow-lg border dark:border-gray-700 z-50 overflow-hidden">
+                  <div className="absolute right-0 mt-2 w-96 bg-white dark:bg-gray-800 rounded-xl shadow-lg border dark:border-gray-700 z-50 overflow-hidden">
                     <div className="flex justify-between items-center p-4 border-b dark:border-gray-700">
                       <h3 className="font-bold text-gray-800 dark:text-white">
                         {t('notifications') || 'Notifications'}
@@ -324,24 +407,28 @@ const UserNavbar = () => {
                       ) : (
                         notifications.map(notif => (
                           <div 
-                            key={notif.id} 
+                            key={notif._id || notif.id} 
                             className={`p-3 border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition cursor-pointer ${!notif.read ? 'bg-blue-50 dark:bg-blue-900/20' : ''}`}
-                            onClick={() => markAsRead(notif.id)}
+                            onClick={() => markAsRead(notif._id || notif.id)}
                           >
-                            <div className="flex justify-between items-start">
-                              <div className="flex-1">
-                                <p className="font-semibold text-sm text-gray-800 dark:text-white">{notif.title}</p>
-                                <p className="text-xs text-gray-500 mt-1">{notif.message}</p>
+                            <div className="flex gap-3">
+                              <div className="flex-shrink-0 mt-0.5">
+                                {getNotificationIcon(notif.type)}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-sm text-gray-800 dark:text-white">
+                                  {notif.title}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-1 break-words">
+                                  {notif.message}
+                                </p>
                                 <p className="text-xs text-gray-400 mt-1">
                                   {new Date(notif.createdAt).toLocaleDateString()} {new Date(notif.createdAt).toLocaleTimeString()}
                                 </p>
                               </div>
                               <button 
-                                onClick={(e) => { e.stopPropagation(); 
-                                  setNotifications(prev => prev.filter(n => n.id !== notif.id));
-                                  if (!notif.read) setUnreadCount(prev => prev - 1);
-                                }}
-                                className="text-gray-400 hover:text-red-500 transition"
+                                onClick={(e) => deleteNotification(notif._id || notif.id, e)} 
+                                className="flex-shrink-0 text-gray-400 hover:text-red-500 transition"
                               >
                                 <FaTrash size={12} />
                               </button>
@@ -511,7 +598,6 @@ const UserNavbar = () => {
                 </div>
               </div>
               
-              {/* Dark Mode Toggle in Mobile Menu */}
               <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
                 <button
                   onClick={() => setDarkMode(!darkMode)}

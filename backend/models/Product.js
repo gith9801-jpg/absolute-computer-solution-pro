@@ -42,7 +42,12 @@ const productSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now
-  }
+  },
+  // In models/Product.js
+isService: {
+  type: Boolean,
+  default: false
+}
 });
 
 // Add text index for search

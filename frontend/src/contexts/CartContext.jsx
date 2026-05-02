@@ -7,10 +7,9 @@ const CartContext = createContext();
 export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [currentUserId, setCurrentUserId] = useState(null);
   const [isGuest, setIsGuest] = useState(true);
 
-  // Get or create guest ID
+  // Generate unique guest ID
   const getGuestId = () => {
     let guestId = localStorage.getItem('guestId');
     if (!guestId) {
@@ -20,28 +19,32 @@ export const CartProvider = ({ children }) => {
     return guestId;
   };
 
-  // Get current user ID (logged in user or guest)
-  const getCurrentUserId = () => {
-    const token = localStorage.getItem('token');
-    const userStr = localStorage.getItem('user');
-    
-    if (token && userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        setIsGuest(false);
-        return user.id;
-      } catch (e) {
-        console.error('Error parsing user:', e);
-      }
+  // Get current user ID (guest or logged in)
+ // Get current user ID (guest or logged in)
+const getCurrentUserId = () => {
+  const token = localStorage.getItem('token');
+  const userStr = localStorage.getItem('user');
+  
+  if (token && userStr) {
+    try {
+      const user = JSON.parse(userStr);
+      setIsGuest(false);
+      console.log('Logged in user ID:', user.id);
+      return user.id;
+    } catch (e) {
+      console.error('Error parsing user:', e);
     }
-    
-    setIsGuest(true);
-    return getGuestId();
-  };
+  }
+  
+  setIsGuest(true);
+  const guestId = getGuestId();
+  console.log('Guest user ID:', guestId);
+  return guestId;
+};
 
-  // Load cart from localStorage
-  const loadCartFromLocalStorage = () => {
-    const savedCart = localStorage.getItem('cart_data');
+  // Load guest cart from localStorage
+  const loadGuestCartFromLocalStorage = () => {
+    const savedCart = localStorage.getItem('guest_cart');
     if (savedCart) {
       try {
         const parsedCart = JSON.parse(savedCart);
@@ -50,21 +53,25 @@ export const CartProvider = ({ children }) => {
           return true;
         }
       } catch (e) {
-        console.error('Error parsing saved cart:', e);
+        console.error('Error parsing guest cart:', e);
       }
     }
     return false;
   };
 
-  // Save cart to localStorage
-  const saveCartToLocalStorage = (cartItems) => {
-    localStorage.setItem('cart_data', JSON.stringify(cartItems));
+  // Save guest cart to localStorage
+  const saveGuestCartToLocalStorage = (cartItems) => {
+    localStorage.setItem('guest_cart', JSON.stringify(cartItems));
+  };
+
+  // Clear guest cart from localStorage
+  const clearGuestCartFromLocalStorage = () => {
+    localStorage.removeItem('guest_cart');
   };
 
   // Sanitize product data
   const sanitizeProduct = (product) => {
     if (!product) return {};
-    
     return {
       _id: product._id || product.id,
       name: product.name || '',
@@ -78,112 +85,205 @@ export const CartProvider = ({ children }) => {
       stock: product.stock || 0,
       images: product.images || [],
       isService: product.isService || false,
-      salesCount: product.salesCount || 0,
       duration: product.duration || '',
       warranty: product.warranty || '',
-      discount: product.discount || 0,
       oldPrice: product.oldPrice || null
     };
   };
 
-  // Save cart to backend
-  const saveCartToBackend = async (userId, cartItems) => {
+  // Load user cart from backend (ONLY for logged-in users)
+  const loadUserCartFromBackend = async (userId) => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      console.log('No token, skipping backend load');
+      return [];
+    }
+    
     try {
-      const token = localStorage.getItem('token');
+      const response = await axios.get(`/cart/${userId}`, {
+        headers: { 'x-auth-token': token }
+      });
       
-      // Prepare items for backend - send product IDs only
+      console.log('User cart from backend:', response.data);
+      
+      if (response.data && response.data.items) {
+        const sanitizedItems = response.data.items.map(item => ({
+          product: sanitizeProduct(item.product),
+          quantity: item.quantity,
+          itemType: item.itemType,
+          addedAt: item.addedAt
+        }));
+        return sanitizedItems;
+      }
+      return [];
+    } catch (err) {
+      console.error('Error loading user cart:', err);
+      return [];
+    }
+  };
+
+  // Save user cart to backend (ONLY for logged-in users)
+  const saveUserCartToBackend = async (userId, cartItems) => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      console.log('No token, skipping backend save');
+      return;
+    }
+    
+    try {
       const sanitizedItems = cartItems.map(item => ({
         product: item.product._id,
         quantity: item.quantity,
         itemType: item.itemType,
-        addedAt: item.addedAt || new Date()
+        addedAt: item.addedAt
       }));
       
-      await axios.post(`/cart/sync`, 
+      await axios.post('/cart/sync', 
         { userId, items: sanitizedItems },
-        { headers: token ? { 'x-auth-token': token } : {} }
+        { headers: { 'x-auth-token': token } }
       );
-      
-      // Also save to localStorage as backup
-      saveCartToLocalStorage(cartItems);
+      console.log('Cart saved to backend successfully');
     } catch (err) {
-      console.error('Error saving cart to server:', err);
-      // Still save to localStorage even if server fails
-      saveCartToLocalStorage(cartItems);
+      console.error('Error saving user cart:', err);
     }
   };
 
-  // Load cart from backend
-  const loadCart = async () => {
-    const userId = getCurrentUserId();
-    setCurrentUserId(userId);
+  // Merge guest cart with user cart (ONLY for logged-in users)
+  const mergeGuestCartWithUserCart = async (guestCart, userId) => {
+    if (!guestCart || guestCart.length === 0) return [];
     
-    // First, show localStorage items immediately
-    const hasLocalCart = loadCartFromLocalStorage();
+    const token = localStorage.getItem('token');
+    if (!token) {
+      console.log('No token, cannot merge');
+      return guestCart;
+    }
     
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`/cart/${userId}`, {
-        headers: token ? { 'x-auth-token': token } : {}
-      });
+      const itemsToMerge = guestCart.map(item => ({
+        product: item.product._id,
+        quantity: item.quantity,
+        itemType: item.itemType
+      }));
       
-      if (response.data && response.data.items && Array.isArray(response.data.items)) {
-        const sanitizedItems = response.data.items.map(item => ({
+      const response = await axios.post('/cart/merge', 
+        { guestId: getGuestId(), userId, items: itemsToMerge },
+        { headers: { 'x-auth-token': token } }
+      );
+      
+      console.log('Merge response:', response.data);
+      
+      if (response.data && response.data.cart) {
+        const mergedItems = response.data.cart.items.map(item => ({
           product: sanitizeProduct(item.product),
-          quantity: item.quantity || 1,
-          itemType: item.itemType || (item.product?.isService ? 'service' : 'product'),
-          addedAt: item.addedAt || new Date()
+          quantity: item.quantity,
+          itemType: item.itemType,
+          addedAt: item.addedAt
         }));
-        
-        if (sanitizedItems.length > 0) {
-          setCart(sanitizedItems);
-          saveCartToLocalStorage(sanitizedItems);
-        } else if (!hasLocalCart) {
-          setCart([]);
-        }
-      } else if (!hasLocalCart) {
-        setCart([]);
+        return mergedItems;
       }
+      return guestCart;
     } catch (err) {
-      console.error('Error loading cart from server:', err);
-      if (!hasLocalCart) {
-        setCart([]);
-      }
-    } finally {
-      setLoading(false);
+      console.error('Error merging carts:', err);
+      return guestCart;
     }
   };
+
+  // Main load cart function
+  const loadCart = async () => {
+    setLoading(true);
+    const token = localStorage.getItem('token');
+    const isLoggedIn = !!token;
+    
+    console.log('Loading cart - isLoggedIn:', isLoggedIn);
+    
+    if (!isLoggedIn) {
+      // Guest user - ONLY localStorage, NO API calls
+      console.log('Guest user - loading from localStorage ONLY');
+      loadGuestCartFromLocalStorage();
+      setLoading(false);
+      return;
+    }
+    
+    // Logged in user - load from backend
+    console.log('Logged in user - loading from backend');
+    const userId = getCurrentUserId();
+    const userCart = await loadUserCartFromBackend(userId);
+    
+    // Check if there's a guest cart to merge
+    const guestCartData = localStorage.getItem('guest_cart');
+    if (guestCartData) {
+      const guestCart = JSON.parse(guestCartData);
+      if (guestCart.length > 0) {
+        console.log('Merging guest cart with user cart');
+        const mergedCart = await mergeGuestCartWithUserCart(guestCart, userId);
+        setCart(mergedCart);
+        await saveUserCartToBackend(userId, mergedCart);
+        clearGuestCartFromLocalStorage();
+      } else {
+        setCart(userCart);
+      }
+    } else {
+      setCart(userCart);
+    }
+    setLoading(false);
+  };
+
+  // Save cart (handles both guest and logged in)
+// Save cart (handles both guest and logged in)
+const saveCart = async (userId, cartItems) => {
+  // Don't proceed if userId is undefined
+  if (!userId) {
+    console.error('Cannot save cart: userId is undefined');
+    saveCartToLocalStorage(cartItems);
+    return;
+  }
+  
+  const token = localStorage.getItem('token');
+  const isLoggedIn = !!token;
+  
+  if (!isLoggedIn) {
+    // Guest - save to localStorage only
+    console.log('Saving guest cart to localStorage');
+    saveCartToLocalStorage(cartItems);
+    return;
+  }
+  
+  // Logged in - save to backend
+  console.log('Saving user cart to backend for userId:', userId);
+  await saveUserCartToBackend(userId, cartItems);
+  saveCartToLocalStorage(cartItems);
+};
 
   // Add to cart
   const addToCart = async (item, quantity = 1, itemType = 'product') => {
+    console.log('=== ADD TO CART ===');
+    console.log('Item:', item?.name);
+    console.log('Quantity:', quantity);
+    console.log('ItemType:', itemType);
+    
     if (!item || !item._id) {
+      console.error('Invalid item');
       toast.error('Invalid item');
       return false;
     }
     
     const userId = getCurrentUserId();
+    console.log('UserId:', userId);
+    console.log('Is guest:', isGuest);
     
-    // Services always quantity 1
     if (itemType === 'service') {
       quantity = 1;
     }
     
-    // Check if service already exists
+    // Check for duplicate service
     if (itemType === 'service') {
       const existingService = cart.find(cartItem => 
         cartItem.itemType === 'service' && cartItem.product._id === item._id
       );
-      
       if (existingService) {
-        toast.error('This service is already in your cart. You can only book one appointment per service.');
+        toast.error('This service is already in your cart');
         return false;
       }
-    }
-    
-    // Check stock for products
-    if (itemType === 'product' && item.stock !== undefined && quantity > item.stock) {
-      toast.error(`Only ${item.stock} items available in stock.`);
-      return false;
     }
     
     const sanitizedProduct = sanitizeProduct(item);
@@ -196,16 +296,9 @@ export const CartProvider = ({ children }) => {
       
       if (existingItem) {
         if (itemType === 'service') {
-          toast.error('This service is already in your cart');
           return prevCart;
         }
-        
         const newQuantity = existingItem.quantity + quantity;
-        if (item.stock && newQuantity > item.stock) {
-          toast.error(`Cannot add more. Only ${item.stock} items available.`);
-          return prevCart;
-        }
-        
         newCart = prevCart.map(cartItem =>
           cartItem.product._id === item._id && cartItem.itemType === itemType
             ? { ...cartItem, quantity: newQuantity }
@@ -220,19 +313,14 @@ export const CartProvider = ({ children }) => {
         }];
       }
       
-      saveCartToBackend(userId, newCart);
-      
-      if (itemType === 'service') {
-        toast.success(`${item.name} booked successfully!`);
-      } else {
-        toast.success(`${item.name} added to cart!`);
-      }
+      console.log('New cart length:', newCart.length);
+      saveCart(userId, newCart);
+      toast.success(`${item.name} added to cart!`);
       return newCart;
     });
     return true;
   };
 
-  // Remove from cart
   const removeFromCart = async (productId, itemType) => {
     const userId = getCurrentUserId();
     
@@ -240,19 +328,17 @@ export const CartProvider = ({ children }) => {
       const newCart = prevCart.filter(item => 
         !(item.product._id === productId && item.itemType === itemType)
       );
-      saveCartToBackend(userId, newCart);
-      
+      saveCart(userId, newCart);
       toast.success('Item removed from cart');
       return newCart;
     });
   };
 
-  // Update quantity
   const updateQuantity = async (productId, quantity, itemType) => {
     const userId = getCurrentUserId();
     
     if (itemType === 'service') {
-      toast.error('Service quantity cannot be changed. Remove and re-book if needed.');
+      toast.error('Service quantity cannot be changed');
       return;
     }
     
@@ -262,120 +348,54 @@ export const CartProvider = ({ children }) => {
     }
     
     setCart(prevCart => {
-      const item = prevCart.find(i => i.product._id === productId && i.itemType === itemType);
-      
-      if (item && item.product.stock && quantity > item.product.stock) {
-        toast.error(`Only ${item.product.stock} items available in stock.`);
-        return prevCart;
-      }
-      
       const newCart = prevCart.map(cartItem =>
         cartItem.product._id === productId && cartItem.itemType === itemType
           ? { ...cartItem, quantity }
           : cartItem
       );
-      saveCartToBackend(userId, newCart);
+      saveCart(userId, newCart);
       return newCart;
     });
   };
 
-  // Clear entire cart
   const clearCart = async () => {
     const userId = getCurrentUserId();
     setCart([]);
-    saveCartToBackend(userId, []);
-    saveCartToLocalStorage([]);
+    saveCart(userId, []);
     toast.success('Cart cleared');
   };
 
-  // Get cart total price
   const getCartTotal = () => {
     return cart.reduce((total, item) => total + (item.product.price * item.quantity), 0);
   };
 
-  // Get total number of items
   const getCartCount = () => {
     return cart.reduce((count, item) => count + item.quantity, 0);
   };
 
-  // Get number of services
-  const getServiceCount = () => {
-    return cart.filter(item => item.itemType === 'service').length;
-  };
-
-  // Get number of products
-  const getProductCount = () => {
-    return cart.filter(item => item.itemType === 'product').length;
-  };
-
-  // Get all services in cart
   const getServices = () => {
     return cart.filter(item => item.itemType === 'service');
   };
 
-  // Get all products in cart
   const getProducts = () => {
     return cart.filter(item => item.itemType === 'product');
-  };
-
-  // Refresh cart
-  const refreshCart = async () => {
-    await loadCart();
-  };
-
-  // After login - merge guest cart with user cart
-  const afterLogin = async () => {
-    const guestId = localStorage.getItem('guestId');
-    const userStr = localStorage.getItem('user');
-    
-    if (guestId && userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        await mergeGuestCart(guestId, user.id);
-        localStorage.removeItem('guestId');
-        await loadCart();
-      } catch (err) {
-        console.error('Error after login:', err);
-        await loadCart();
-      }
-    } else {
-      await loadCart();
-    }
-  };
-
-  // Merge guest cart with user cart
-  const mergeGuestCart = async (guestId, userId) => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await axios.post('/cart/merge', { guestId, userId }, {
-        headers: token ? { 'x-auth-token': token } : {}
-      });
-      return response.data;
-    } catch (err) {
-      console.error('Error merging carts:', err);
-      return null;
-    }
   };
 
   // Initial load
   useEffect(() => {
     loadCart();
-    
-    const handleStorageChange = () => {
-      loadCart();
-    };
-    
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   // Listen for login/logout events
   useEffect(() => {
     const handleUserLogin = () => {
-      afterLogin();
+      console.log('User logged in - reloading cart');
+      loadCart();
     };
     
     const handleUserLogout = () => {
+      console.log('User logged out - switching to guest cart');
+      setIsGuest(true);
       loadCart();
     };
     
@@ -398,12 +418,8 @@ export const CartProvider = ({ children }) => {
       clearCart,
       getCartTotal,
       getCartCount,
-      getServiceCount,
-      getProductCount,
       getServices,
       getProducts,
-      refreshCart,
-      afterLogin,
       isGuest
     }}>
       {children}
