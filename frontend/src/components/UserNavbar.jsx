@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -9,7 +9,8 @@ import {
   FaShoppingCart, FaUser, FaSearch, FaBars, FaTimes, 
   FaPhone, FaMapMarkerAlt, FaEnvelope, FaGlobe, FaTachometerAlt,
   FaBox, FaWrench, FaInfoCircle, FaEnvelopeOpen, FaHome, FaSignOutAlt,
-  FaBell, FaSun, FaMoon, FaTrash, FaCheckCircle, FaSpinner
+  FaBell, FaSun, FaMoon, FaTrash, FaCheckCircle, FaSpinner,
+  FaHeart, FaHistory
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 
@@ -18,6 +19,7 @@ const UserNavbar = () => {
   const { cart, getCartCount } = useCart();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [cartCount, setCartCount] = useState(0);
@@ -211,11 +213,20 @@ const UserNavbar = () => {
 
   // Navigation items with translation keys
   const navItems = [
-    { key: 'home', path: '/', label: 'Home', icon: <FaHome className="mr-2" /> },
-    { key: 'products', path: '/products', label: 'Products', icon: <FaBox className="mr-2" /> },
-    { key: 'services', path: '/services', label: 'Services', icon: <FaWrench className="mr-2" /> },
-    { key: 'about', path: '/about', label: 'About', icon: <FaInfoCircle className="mr-2" /> },
-    { key: 'contact', path: '/contact', label: 'Contact', icon: <FaEnvelopeOpen className="mr-2" /> }
+    { key: 'home', path: '/', label: 'Home', icon: <FaHome className="text-xl" /> },
+    { key: 'products', path: '/products', label: 'Products', icon: <FaBox className="text-xl" /> },
+    { key: 'services', path: '/services', label: 'Services', icon: <FaWrench className="text-xl" /> },
+    { key: 'about', path: '/about', label: 'About', icon: <FaInfoCircle className="text-xl" /> },
+    { key: 'contact', path: '/contact', label: 'Contact', icon: <FaEnvelopeOpen className="text-xl" /> }
+  ];
+
+  // Bottom navigation items for mobile
+  const bottomNavItems = [
+    { key: 'home', path: '/', label: 'Home', icon: <FaHome className="text-2xl" /> },
+    { key: 'products', path: '/products', label: 'Shop', icon: <FaBox className="text-2xl" /> },
+    { key: 'services', path: '/services', label: 'Services', icon: <FaWrench className="text-2xl" /> },
+    { key: 'cart', path: '/cart', label: 'Cart', icon: <FaShoppingCart className="text-2xl" />, badge: 'cartCount' },
+    { key: 'account', path: user ? '/dashboard' : '/login', label: 'Account', icon: <FaUser className="text-2xl" /> }
   ];
 
   // Get user menu items with translations
@@ -224,6 +235,7 @@ const UserNavbar = () => {
       { key: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: <FaTachometerAlt className="mr-2" /> },
       { key: 'profile', path: '/dashboard?tab=profile', label: 'My Profile', icon: <FaUser className="mr-2" /> },
       { key: 'orders', path: '/dashboard?tab=orders', label: 'My Orders', icon: <FaShoppingCart className="mr-2" /> },
+      { key: 'wishlist', path: '/wishlist', label: 'Wishlist', icon: <FaHeart className="mr-2" /> },
     ];
     
     if (user?.role === 'admin') {
@@ -251,10 +263,16 @@ const UserNavbar = () => {
     }
   };
 
+  // Check if a path is active
+  const isActive = (path) => {
+    if (path === '/') return location.pathname === '/';
+    return location.pathname.startsWith(path);
+  };
+
   return (
     <>
-      {/* Top Bar - Modern Style */}
-      <div className="bg-gray-900 text-white text-sm py-3 hidden md:block border-b border-gray-800">
+      {/* Top Bar - Modern Style (Hidden on mobile) */}
+      <div className="bg-gray-900 text-white text-sm py-3 hidden lg:block border-b border-gray-800">
         <div className="container mx-auto px-4">
           <div className="flex justify-between items-center">
             {/* Left Side - Contact Info */}
@@ -303,7 +321,7 @@ const UserNavbar = () => {
       </div>
 
       {/* Main Navbar */}
-      <nav className="bg-white dark:bg-gray-800 shadow-md sticky top-0 z-50">
+      <nav className="bg-white dark:bg-gray-800 shadow-md sticky top-0 z-40">
         <div className="container mx-auto px-4">
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
@@ -311,6 +329,7 @@ const UserNavbar = () => {
               <div className="w-8 h-8 bg-yellow-500 rounded-lg flex items-center justify-center">
                 <span className="text-black font-bold text-lg">AC</span>
               </div>
+              <span className="font-bold text-gray-800 dark:text-white hidden sm:inline">Absolute Computer</span>
             </Link>
 
             {/* Desktop Navigation */}
@@ -319,16 +338,16 @@ const UserNavbar = () => {
                 <Link 
                   key={item.key}
                   to={item.path} 
-                  className="text-gray-700 dark:text-gray-300 hover:text-yellow-500 transition flex items-center"
+                  className={`text-gray-700 dark:text-gray-300 hover:text-yellow-500 transition flex items-center space-x-1 ${isActive(item.path) ? 'text-yellow-500 font-semibold' : ''}`}
                 >
                   {item.icon}
-                  {t(item.key) || item.label}
+                  <span>{t(item.key) || item.label}</span>
                 </Link>
               ))}
             </div>
 
-            {/* Search Bar */}
-            <div className="hidden md:flex flex-1 max-w-md mx-4">
+            {/* Search Bar - Hidden on mobile (moved to bottom nav) */}
+            <div className="hidden lg:flex flex-1 max-w-md mx-4">
               <form onSubmit={handleSearch} className="w-full">
                 <div className="relative">
                   <input
@@ -345,8 +364,8 @@ const UserNavbar = () => {
               </form>
             </div>
 
-            {/* Right Icons */}
-            <div className="flex items-center space-x-3">
+            {/* Right Icons - Desktop only, some hidden on mobile */}
+            <div className="hidden lg:flex items-center space-x-3">
               {/* Cart Icon */}
               <Link to="/cart" className="relative">
                 <FaShoppingCart className="text-gray-700 dark:text-gray-300 text-xl hover:text-yellow-500 transition" />
@@ -504,18 +523,25 @@ const UserNavbar = () => {
                   {t('login') || 'Login'}
                 </Link>
               )}
+            </div>
 
-              {/* Mobile Menu Button */}
-              <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="lg:hidden p-2">
+            {/* Mobile Menu Button - Only visible on mobile, but we keep it for search/menu access */}
+            <div className="flex items-center space-x-3 lg:hidden">
+              {/* Search button on mobile */}
+              <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2">
+                <FaSearch className="text-gray-700 dark:text-gray-300 text-xl" />
+              </button>
+              {/* Menu button */}
+              <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2">
                 {isMenuOpen ? <FaTimes className="text-gray-700 dark:text-gray-300 text-xl" /> : <FaBars className="text-gray-700 dark:text-gray-300 text-xl" />}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Mobile Menu */}
+        {/* Mobile Menu (Slide down for search and extra options) */}
         {isMenuOpen && (
-          <div className="lg:hidden bg-white dark:bg-gray-800 border-t dark:border-gray-700 shadow-lg">
+          <div className="lg:hidden bg-white dark:bg-gray-800 border-t dark:border-gray-700 shadow-lg fixed top-16 left-0 right-0 z-50 max-h-[calc(100vh-4rem)] overflow-y-auto">
             <div className="container mx-auto px-4 py-4 space-y-3">
               <form onSubmit={handleSearch} className="mb-4">
                 <div className="relative">
@@ -524,10 +550,11 @@ const UserNavbar = () => {
                     placeholder={t('search') || 'Search products...'}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full px-4 py-2 pr-10 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:text-white"
+                    className="w-full px-4 py-3 pr-10 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:border-yellow-500 dark:bg-gray-700 dark:text-white text-base"
+                    autoFocus
                   />
-                  <button type="submit" className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                    <FaSearch className="text-gray-400" />
+                  <button type="submit" className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                    <FaSearch className="text-gray-400 text-lg" />
                   </button>
                 </div>
               </form>
@@ -536,6 +563,7 @@ const UserNavbar = () => {
                 <Link 
                   to="/dashboard" 
                   className="block py-3 px-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg text-yellow-700 dark:text-yellow-400 font-semibold"
+                  onClick={() => setIsMenuOpen(false)}
                 >
                   <div className="flex items-center">
                     <FaTachometerAlt className="mr-2 text-yellow-500" />
@@ -549,9 +577,10 @@ const UserNavbar = () => {
                   key={item.key}
                   to={item.path} 
                   className="block py-2 text-gray-700 dark:text-gray-300 hover:text-yellow-500 flex items-center"
+                  onClick={() => setIsMenuOpen(false)}
                 >
                   {item.icon}
-                  {t(item.key) || item.label}
+                  <span className="ml-2">{t(item.key) || item.label}</span>
                 </Link>
               ))}
               
@@ -561,19 +590,46 @@ const UserNavbar = () => {
                     <Link 
                       to="/dashboard?tab=profile" 
                       className="block py-2 text-gray-700 dark:text-gray-300 hover:text-yellow-500"
+                      onClick={() => setIsMenuOpen(false)}
                     >
                       {t('profile') || 'My Profile'}
                     </Link>
                     <Link 
                       to="/dashboard?tab=orders" 
                       className="block py-2 text-gray-700 dark:text-gray-300 hover:text-yellow-500"
+                      onClick={() => setIsMenuOpen(false)}
                     >
                       {t('orders') || 'My Orders'}
+                    </Link>
+                    <Link 
+                      to="/wishlist" 
+                      className="block py-2 text-gray-700 dark:text-gray-300 hover:text-yellow-500"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      <div className="flex items-center">
+                        <FaHeart className="mr-2" />
+                        {t('wishlist') || 'Wishlist'}
+                      </div>
                     </Link>
                   </div>
                 </>
               )}
               
+              {/* Dark Mode Toggle in mobile menu */}
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
+                <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
+                >
+                  <span className="flex items-center">
+                    {darkMode ? <FaSun className="mr-2 text-yellow-500" /> : <FaMoon className="mr-2" />}
+                    {darkMode ? (t('lightMode') || 'Light Mode') : (t('darkMode') || 'Dark Mode')}
+                  </span>
+                  <span className="text-xs">{darkMode ? '🌞' : '🌙'}</span>
+                </button>
+              </div>
+              
+              {/* Language selector in mobile menu */}
               <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
                 <p className="text-xs text-gray-500 mb-2">{t('language') || 'Select Language'}</p>
                 <div className="grid grid-cols-3 gap-2">
@@ -598,28 +654,95 @@ const UserNavbar = () => {
                 </div>
               </div>
               
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
-                <button
-                  onClick={() => setDarkMode(!darkMode)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
-                >
-                  <span className="flex items-center">
-                    {darkMode ? <FaSun className="mr-2 text-yellow-500" /> : <FaMoon className="mr-2" />}
-                    {darkMode ? (t('lightMode') || 'Light Mode') : (t('darkMode') || 'Dark Mode')}
-                  </span>
-                  <span className="text-xs">{darkMode ? '🌞' : '🌙'}</span>
-                </button>
-              </div>
-              
               {!user && (
-                <Link to="/login" className="block py-2 text-yellow-500 font-semibold">
-                  {t('login') || 'Login'} / {t('register') || 'Register'}
-                </Link>
+                <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
+                  <Link 
+                    to="/login" 
+                    className="block py-2 text-yellow-500 font-semibold text-center"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {t('login') || 'Login'} / {t('register') || 'Register'}
+                  </Link>
+                </div>
+              )}
+              
+              {user && (
+                <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mt-2">
+                  <button 
+                    onClick={() => {
+                      handleLogout();
+                      setIsMenuOpen(false);
+                    }} 
+                    className="block w-full text-left py-2 text-red-500 font-semibold"
+                  >
+                    <div className="flex items-center">
+                      <FaSignOutAlt className="mr-2" />
+                      {t('logout') || 'Logout'}
+                    </div>
+                  </button>
+                </div>
               )}
             </div>
           </div>
         )}
       </nav>
+
+      {/* BOTTOM NAVIGATION BAR - ONLY VISIBLE ON MOBILE (lg:hidden) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg z-50">
+        <div className="flex justify-around items-center py-2 px-2">
+          {bottomNavItems.map((item) => {
+            const active = isActive(item.path);
+            let badgeValue = null;
+            if (item.badge === 'cartCount' && cartCount > 0) {
+              badgeValue = cartCount;
+            }
+            
+            return (
+              <Link
+                key={item.key}
+                to={item.path}
+                onClick={() => setIsMenuOpen(false)}
+                className="relative flex flex-col items-center py-1 px-3 rounded-lg transition-all duration-200"
+              >
+                <div className={`relative ${active ? 'text-yellow-500' : 'text-gray-500 dark:text-gray-400'}`}>
+                  {item.icon}
+                  {badgeValue && (
+                    <span className="absolute -top-2 -right-2 bg-yellow-500 text-black text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                      {badgeValue > 9 ? '9+' : badgeValue}
+                    </span>
+                  )}
+                  {unreadCount > 0 && item.key === 'account' && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-pulse"></span>
+                  )}
+                </div>
+                <span className={`text-xs mt-1 font-medium ${active ? 'text-yellow-500' : 'text-gray-500 dark:text-gray-400'}`}>
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Add padding bottom to main content on mobile to prevent overlap with bottom nav */}
+      <style jsx>{`
+        @media (max-width: 1023px) {
+          body {
+            padding-bottom: 65px;
+          }
+        }
+      `}</style>
+      
+      {/* Inject global style for body padding */}
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          @media (max-width: 1023px) {
+            body {
+              padding-bottom: 65px !important;
+            }
+          }
+        `
+      }} />
     </>
   );
 };

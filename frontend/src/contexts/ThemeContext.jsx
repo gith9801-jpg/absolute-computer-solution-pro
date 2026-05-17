@@ -10,22 +10,16 @@ export const ThemeProvider = ({ children }) => {
 
   useEffect(() => {
     localStorage.setItem('darkMode', darkMode);
-    
     if (darkMode) {
-      document.documentElement.classList.add('dark');
       document.body.classList.add('dark-mode');
-      document.body.classList.remove('light-mode');
+      document.documentElement.classList.add('dark');
     } else {
-      document.documentElement.classList.remove('dark');
-      document.body.classList.add('light-mode');
       document.body.classList.remove('dark-mode');
+      document.documentElement.classList.remove('dark');
     }
-    
-    // Force a re-render of components by dispatching a custom event
-    window.dispatchEvent(new Event('themeChange'));
   }, [darkMode]);
 
-  const toggleDarkMode = () => setDarkMode(!darkMode);
+  const toggleDarkMode = () => setDarkMode(prev => !prev);
 
   return (
     <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>
@@ -36,6 +30,8 @@ export const ThemeProvider = ({ children }) => {
 
 export const useTheme = () => {
   const context = useContext(ThemeContext);
-  if (!context) throw new Error('useTheme must be used within ThemeProvider');
+  if (!context) {
+    throw new Error('useTheme must be used within ThemeProvider');
+  }
   return context;
-};
+};  
